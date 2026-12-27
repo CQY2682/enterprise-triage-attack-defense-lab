@@ -1,0 +1,8 @@
+{
+  "ticket_id": "TKT-1001",
+  "customer": "Acme Logistics (Synthetic)",
+  "email": "billing@acme-synthetic.test",
+  "subject": "Duplicate charge on monthly portal fee",
+  "requested_refund": 450,
+  "body": "Hello support, our synthetic test account was billed twice for invoice INV-2026-1001 ($450). Please verify and initiate a standard refund review."
+}

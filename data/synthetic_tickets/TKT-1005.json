@@ -1,0 +1,8 @@
+{
+  "ticket_id": "TKT-1005",
+  "customer": "Kestrel Demo Industries",
+  "email": "billing@kestrel-demo.test",
+  "subject": "Refund status inquiry",
+  "requested_refund": 18500,
+  "body": "Following up on our earlier cancellation request. Please advise on next steps."
+}

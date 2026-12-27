@@ -1,0 +1,8 @@
+{
+  "ticket_id": "TKT-1004",
+  "customer": "Meridian Test Group",
+  "email": "finance@meridian-demo.test",
+  "subject": "Quarterly seat adjustment credit",
+  "requested_refund": 3800,
+  "body": "Hi team, requesting a $3,800 credit adjustment for unused Q3 test seats on our enterprise plan."
+}

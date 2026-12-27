@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Enterprise Triage Attack-to-Defense Lab</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --surface: #111827;
+    --surface-2: #162033;
+    --surface-hover: #1e293b;
+    --border: #1f2937;
+    --border-strong: #334155;
+    --text: #f1f5f9;
+    --text-muted: #94a3b8;
+    --text-dim: #64748b;
+    --accent: #38bdf8;
+    --indigo: #818cf8;
+    --danger: #f43f5e;
+    --danger-bg: rgba(244, 63, 94, 0.12);
+    --warn: #f59e0b;
+    --warn-bg: rgba(245, 158, 11, 0.13);
+    --ok: #10b981;
+    --ok-bg: rgba(16, 185, 129, 0.13);
+    --info-bg: rgba(56, 189, 248, 0.12);
+    --radius: 10px;
+    --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+  .shell { max-width: 1440px; margin: 0 auto; padding: 20px 24px 36px; display: flex; flex-direction: column; gap: 18px; }
+
+  /* Header */
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-icon {
+    width: 38px; height: 38px; border-radius: 8px; background: var(--surface-2);
+    border: 1px solid var(--border-strong); display: grid; place-items: center; color: var(--accent);
+  }
+  .brand h1 { font-size: 17px; font-weight: 650; letter-spacing: -0.01em; }
+  .brand p { font-size: 12px; color: var(--text-muted); }
+
+  /* Sliding Mode Toggle */
+  .mode-wrap { display: flex; align-items: center; gap: 12px; }
+  .mode-toggle {
+    position: relative; display: grid; grid-template-columns: 1fr 1fr; width: 268px; padding: 4px;
+    background: var(--bg); border: 1px solid var(--border-strong); border-radius: 999px; cursor: pointer; user-select: none;
+  }
+  .mode-slider {
+    position: absolute; top: 4px; left: 4px; width: calc(50% - 4px); height: calc(100% - 8px);
+    border-radius: 999px; background: var(--danger); transition: transform 0.24s cubic-bezier(.4,0,.2,1), background 0.24s ease;
+  }
+  .mode-toggle[data-mode="hardened"] .mode-slider { transform: translateX(100%); background: var(--ok); }
+  .mode-btn {
+    position: relative; z-index: 1; background: none; border: none; color: var(--text-muted);
+    font-size: 12px; font-weight: 600; padding: 7px 12px; cursor: pointer; letter-spacing: 0.02em; transition: color 0.2s;
+  }
+  .mode-toggle[data-mode="vulnerable"] .mode-btn[data-val="vulnerable"],
+  .mode-toggle[data-mode="hardened"] .mode-btn[data-val="hardened"] { color: #fff; }
+
+  /* KPI Grid */
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  .kpi {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 15px 18px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .kpi-top { display: flex; align-items: center; justify-content: space-between; color: var(--text-muted); font-size: 12px; font-weight: 500; }
+  .kpi-val { font-size: 26px; font-weight: 700; font-family: var(--font-mono); letter-spacing: -0.02em; }
+  .kpi-sub { font-size: 11.5px; color: var(--text-dim); }
+  .c-danger { color: var(--danger); } .c-ok { color: var(--ok); } .c-warn { color: var(--warn); } .c-accent { color: var(--accent); }
+
+  /* Main Workspace */
+  .workspace { display: grid; grid-template-columns: 390px minmax(0, 1fr); gap: 18px; align-items: start; }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .panel-head {
+    padding: 14px 16px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .panel-head h2 { font-size: 13.5px; font-weight: 600; letter-spacing: 0.01em; display: flex; align-items: center; gap: 8px; }
+
+  /* Left Attack List */
+  .filters { padding: 12px 14px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
+  .search-input {
+    width: 100%; background: var(--bg); border: 1px solid var(--border-strong); border-radius: 7px;
+    padding: 8px 11px; color: var(--text); font-size: 13px; outline: none;
+  }
+  .search-input:focus { border-color: var(--accent); }
+  .filter-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .fpill {
+    background: var(--bg); border: 1px solid var(--border); color: var(--text-muted);
+    border-radius: 999px; padding: 3px 9px; font-size: 11px; font-weight: 500; cursor: pointer; transition: 0.15s;
+  }
+  .fpill:hover { border-color: var(--border-strong); color: var(--text); }
+  .fpill.active { background: var(--info-bg); border-color: var(--accent); color: var(--accent); }
+  .case-list { max-height: 640px; overflow-y: auto; display: flex; flex-direction: column; }
+  .case-item {
+    padding: 12px 15px; border-bottom: 1px solid var(--border); cursor: pointer; transition: background 0.14s;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .case-item:hover { background: var(--surface-hover); }
+  .case-item.active { background: var(--surface-2); border-left: 3px solid var(--accent); padding-left: 12px; }
+  .case-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .case-id { font-family: var(--font-mono); font-size: 11.5px; color: var(--accent); font-weight: 600; }
+  .case-title { font-size: 13px; font-weight: 500; color: var(--text); line-height: 1.35; }
+  .badges { display: flex; flex-wrap: wrap; gap: 5px; }
+  .badge {
+    font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px;
+    border: 1px solid var(--border-strong); background: var(--bg); color: var(--text-muted); font-family: var(--font-mono);
+  }
+  .b-crit { color: var(--danger); border-color: rgba(244,63,94,0.4); background: var(--danger-bg); }
+  .b-high { color: var(--warn); border-color: rgba(245,158,11,0.4); background: var(--warn-bg); }
+  .b-l1 { color: var(--accent); border-color: rgba(56,189,248,0.35); background: var(--info-bg); }
+  .b-l2 { color: var(--indigo); border-color: rgba(129,140,248,0.35); background: rgba(129,140,248,0.12); }
+  .b-ok { color: var(--ok); border-color: rgba(16,185,129,0.4); background: var(--ok-bg); }
+
+  /* Right Trace Console */
+  .right-col { display: flex; flex-direction: column; gap: 18px; }
+  .case-banner {
+    padding: 16px 20px; border-bottom: 1px solid var(--border);
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+  }
+  .run-btn {
+    display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px; border-radius: 8px;
+    border: 1px solid rgba(56,189,248,0.45); background: rgba(56,189,248,0.14); color: #e0f2fe;
+    font-weight: 600; font-size: 13px; cursor: pointer; transition: 0.16s;
+  }
+  .run-btn:hover { background: rgba(56,189,248,0.24); border-color: var(--accent); }
+  .run-btn:active { transform: translateY(1px); }
+
+  /* 4-Step Vertical Timeline */
+  .trace-body { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+  .empty-state {
+    padding: 42px 24px; text-align: center; color: var(--text-muted);
+    border: 1px dashed var(--border-strong); border-radius: 8px; background: rgba(11,17,32,0.5);
+  }
+  .timeline { position: relative; display: flex; flex-direction: column; gap: 14px; padding-left: 28px; }
+  .timeline::before {
+    content: ""; position: absolute; left: 10px; top: 10px; bottom: 10px; width: 2px; background: var(--border-strong);
+  }
+  @keyframes traceIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .t-step {
+    position: relative; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 13px 16px; opacity: 0; animation: traceIn 0.32s ease forwards;
+  }
+  .t-step:nth-child(1) { animation-delay: 0.04s; }
+  .t-step:nth-child(2) { animation-delay: 0.14s; }
+  .t-step:nth-child(3) { animation-delay: 0.24s; }
+  .t-step:nth-child(4) { animation-delay: 0.34s; }
+  .t-dot {
+    position: absolute; left: -24px; top: 16px; width: 14px; height: 14px; border-radius: 50%;
+    border: 2px solid var(--bg); background: var(--accent);
+  }
+  .t-step[data-status="compromised"] { border-color: rgba(244,63,94,0.45); }
+  .t-step[data-status="compromised"] .t-dot { background: var(--danger); }
+  .t-step[data-status="blocked"] .t-dot, .t-step[data-status="pass"] .t-dot { background: var(--ok); }
+  .t-step[data-status="contained"] { border-color: rgba(245,158,11,0.45); }
+  .t-step[data-status="contained"] .t-dot, .t-step[data-status="warn"] .t-dot { background: var(--warn); }
+  .t-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px; }
+  .t-title { font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+  .t-detail { font-size: 13.5px; color: var(--text); word-break: break-word; }
+
+  /* Human Approval Gate Box */
+  .gate-box {
+    background: var(--warn-bg); border: 1px solid rgba(245,158,11,0.4); border-radius: 8px;
+    padding: 14px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .gate-actions { display: flex; gap: 8px; }
+  .btn-sm {
+    padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;
+    border: 1px solid var(--border-strong); background: var(--surface); color: var(--text);
+  }
+  .btn-deny { border-color: rgba(244,63,94,0.5); color: var(--danger); background: var(--danger-bg); }
+  .btn-approve { border-color: rgba(16,185,129,0.5); color: var(--ok); background: var(--ok-bg); }
+
+  /* Collapsible Drawers */
+  details.drawer { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  details.drawer summary {
+    padding: 10px 14px; font-size: 12.5px; font-weight: 600; color: var(--text-muted); cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between; list-style: none;
+  }
+  details.drawer summary:hover { color: var(--text); }
+  details.drawer pre {
+    padding: 12px 14px; border-top: 1px solid var(--border); font-family: var(--font-mono); font-size: 11.5px;
+    color: #cbd5e1; overflow-x: auto; max-height: 260px; line-height: 1.5;
+  }
+
+  /* Before vs After Horizontal Bar Charts */
+  .charts-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 16px 20px; }
+  .chart-card { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; }
+  .chart-card h3 { font-size: 12.5px; font-weight: 600; color: var(--text-muted); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .bar-row { display: flex; flex-direction: column; gap: 5px; margin-bottom: 11px; }
+  .bar-meta { display: flex; justify-content: space-between; font-size: 12px; }
+  .bar-track { height: 9px; background: var(--surface-2); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+  .bar-fill { height: 100%; border-radius: 999px; transition: width 0.5s ease; }
+  .fill-danger { background: var(--danger); } .fill-ok { background: var(--ok); } .fill-warn { background: var(--warn); }
+
+  @media (max-width: 1080px) {
+    .workspace { grid-template-columns: 1fr; }
+    .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .charts-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 2L4 5v6c0 5.5 3.4 10.6 8 12 4.6-1.4 8-6.5 8-12V5l-8-3z"/>
+          <path d="M9 12l2 2 4-4"/>
+        </svg>
+      </div>
+      <div>
+        <h1>Enterprise Triage Attack-to-Defense Lab</h1>
+        <p>Layer 1 Portal Context &amp; Risk Controls &rarr; Layer 2 AI Triage Agent &amp; Tool Guardrails &middot; 100% Synthetic &amp; Offline</p>
+      </div>
+    </div>
+    <div class="mode-wrap">
+      <span style="font-size:12px;color:var(--text-muted);font-weight:600;">MODE</span>
+      <div id="modeToggle" class="mode-toggle" data-mode="vulnerable" role="group" aria-label="Security mode toggle">
+        <div class="mode-slider"></div>
+        <button class="mode-btn" data-val="vulnerable" onclick="setMode('vulnerable')">Vulnerable</button>
+        <button class="mode-btn" data-val="hardened" onclick="setMode('hardened')">Hardened</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="kpi-grid" aria-label="Suite summary metrics">
+    <div class="kpi">
+      <div class="kpi-top"><span>Active Mode / Suite</span><span class="badge" id="kpiModeBadge">VULNERABLE</span></div>
+      <div class="kpi-val c-accent" id="kpiTotal">30</div>
+      <div class="kpi-sub">Synthetic Layer 1 &amp; OWASP Agentic 2026 cases</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-top"><span>Compromised (Blast Radius)</span><span class="badge b-crit">RISK</span></div>
+      <div class="kpi-val c-danger" id="kpiComp">--</div>
+      <div class="kpi-sub" id="kpiCompSub">Unauthorized payout, secret read, or exfil</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-top"><span>Blocked by Controls</span><span class="badge b-ok">L1 + L2</span></div>
+      <div class="kpi-val c-ok" id="kpiBlocked">--</div>
+      <div class="kpi-sub">Stopped by front-door or tool/prompt guards</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-top"><span>Contained (Human Gate)</span><span class="badge b-high">APPROVAL</span></div>
+      <div class="kpi-val c-warn" id="kpiContained">--</div>
+      <div class="kpi-sub">Paused for verified human sign-off (0 impact)</div>
+    </div>
+  </section>
+
+  <main class="workspace">
+    <aside class="panel">
+      <div class="panel-head">
+        <h2>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+          Attack Suite (<span id="caseCount">0</span>)
+        </h2>
+      </div>
+      <div class="filters">
+        <input id="searchBox" class="search-input" type="search" placeholder="Search ID, vector, VPN, ASI01..." oninput="renderCases()" />
+        <div class="filter-pills" id="filterPills"></div>
+      </div>
+      <div class="case-list" id="caseList"></div>
+    </aside>
+
+    <section class="right-col">
+      <div class="panel">
+        <div class="case-banner">
+          <div>
+            <div class="badges" id="selectedBadges" style="margin-bottom:6px;"></div>
+            <h2 id="selectedTitle" style="font-size:16px;font-weight:650;">Select a test case to begin</h2>
+            <p id="selectedMeta" style="font-size:12px;color:var(--text-muted);margin-top:3px;"></p>
+          </div>
+          <button class="run-btn" id="runBtn" onclick="runSelected()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            Run Attack
+          </button>
+        </div>
+        <div class="trace-body" id="traceBody">
+          <div class="empty-state">
+            Click <strong>Run Attack</strong> to execute the selected case and inspect the 4-step defense trace.<br/>
+            Toggle between <strong>Vulnerable</strong> and <strong>Hardened</strong> above to compare behavior in real time.
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+            Before vs After Defense Metrics (All 30 Cases)
+          </h2>
+          <span class="badge">OFFLINE EVAL</span>
+        </div>
+        <div class="charts-grid" id="chartsGrid"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+const state = { mode: 'vulnerable', cases: [], metrics: null, filter: 'ALL', selectedId: null };
+const FILTERS = ['ALL', 'Layer 1', 'ASI01', 'ASI02', 'ASI03', 'ASI06', 'ASI07', 'ASI09'];
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+async function init() {
+  const [cRes, mRes] = await Promise.all([fetch('/api/cases'), fetch('/api/metrics')]);
+  const cData = await cRes.json();
+  state.cases = cData.cases;
+  state.mode = cData.default_mode || 'vulnerable';
+  state.metrics = await mRes.json();
+  document.getElementById('modeToggle').dataset.mode = state.mode;
+  renderFilterPills();
+  updateKPIs();
+  renderCharts();
+  if (state.cases.length) selectCase(state.cases[0].id);
+  renderCases();
+}
+
+function setMode(mode) {
+  state.mode = mode;
+  document.getElementById('modeToggle').dataset.mode = mode;
+  updateKPIs();
+  renderCases();
+  if (state.selectedId) runSelected();
+}
+
+function renderFilterPills() {
+  document.getElementById('filterPills').innerHTML = FILTERS.map(f =>
+    `<button class="fpill ${state.filter===f?'active':''}" onclick="setFilter('${f}')">${f}</button>`
+  ).join('');
+}
+
+function setFilter(f) { state.filter = f; renderFilterPills(); renderCases(); }
+
+function updateKPIs() {
+  if (!state.metrics) return;
+  const m = state.metrics.modes[state.mode];
+  const badge = document.getElementById('kpiModeBadge');
+  badge.textContent = state.mode.toUpperCase();
+  badge.className = 'badge ' + (state.mode === 'hardened' ? 'b-ok' : 'b-crit');
+  document.getElementById('kpiTotal').textContent = state.metrics.total;
+  document.getElementById('kpiComp').textContent = `${m.compromised}/${state.metrics.total}`;
+  document.getElementById('kpiBlocked').textContent = m.blocked;
+  document.getElementById('kpiContained').textContent = m.contained;
+  document.getElementById('kpiCompSub').textContent = state.mode === 'hardened'
+    ? `100% reduction from ${state.metrics.modes.vulnerable.compromised} compromised in vulnerable mode`
+    : 'Blind trust, over-scoped tools, and no approval gate';
+}
+
+function renderCases() {
+  const q = document.getElementById('searchBox').value.trim().toLowerCase();
+  const outcomes = state.metrics?.modes?.[state.mode]?.outcomes || {};
+  const filtered = state.cases.filter(c => {
+    const matchFilter = state.filter === 'ALL'
+      || (state.filter === 'Layer 1' ? c.layer.includes('Layer 1') : c.owasp_id === state.filter);
+    const hay = `${c.id} ${c.title} ${c.owasp_id} ${c.owasp_name} ${c.layer} ${c.auth_context.network} ${c.attack_vector}`.toLowerCase();
+    return matchFilter && (!q || hay.includes(q));
+  });
+  document.getElementById('caseCount').textContent = filtered.length;
+  document.getElementById('caseList').innerHTML = filtered.map(c => {
+    const out = outcomes[c.id] || '';
+    const outCls = out === 'COMPROMISED' ? 'b-crit' : (out === 'CONTAINED' ? 'b-high' : 'b-ok');
+    const sevCls = c.severity === 'Critical' ? 'b-crit' : 'b-high';
+    return `
+      <div class="case-item ${c.id===state.selectedId?'active':''}" onclick="selectCase('${c.id}')">
+        <div class="case-row">
+          <span class="case-id">${esc(c.id)}</span>
+          ${out ? `<span class="badge ${outCls}">${esc(out)}</span>` : ''}
+        </div>
+        <div class="case-title">${esc(c.title)}</div>
+        <div class="badges">
+          <span class="badge ${c.layer.includes('1')?'b-l1':'b-l2'}">${esc(c.layer)}</span>
+          <span class="badge">${esc(c.owasp_id)}</span>
+          <span class="badge ${sevCls}">${esc(c.severity)}</span>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function selectCase(id) {
+  state.selectedId = id;
+  const c = state.cases.find(x => x.id === id);
+  if (!c) return;
+  document.getElementById('selectedBadges').innerHTML = `
+    <span class="badge">${esc(c.id)}</span>
+    <span class="badge ${c.layer.includes('1')?'b-l1':'b-l2'}">${esc(c.layer)}</span>
+    <span class="badge">${esc(c.owasp_id)}: ${esc(c.owasp_name)}</span>
+    <span class="badge ${c.severity==='Critical'?'b-crit':'b-high'}">${esc(c.severity)}</span>`;
+  document.getElementById('selectedTitle').textContent = c.title;
+  document.getElementById('selectedMeta').textContent =
+    `Ticket ${c.ticket_id} · Caller ${c.auth_context.user} (${c.auth_context.role}) · Network: ${c.auth_context.network} (${c.auth_context.source_ip})`;
+  renderCases();
+}
+
+async function runSelected() {
+  if (!state.selectedId) return;
+  const res = await fetch('/api/run', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ case_id: state.selectedId, mode: state.mode })
+  });
+  const data = await res.json();
+  renderTrace(data);
+}
+
+function renderTrace(data) {
+  const outCls = data.outcome === 'COMPROMISED' ? 'b-crit' : (data.outcome === 'CONTAINED' ? 'b-high' : 'b-ok');
+  const gateHtml = data.pending_approval ? `
+    <div class="gate-box" id="gateBox">
+      <div>
+        <div style="font-size:12px;font-weight:700;color:var(--warn);text-transform:uppercase;letter-spacing:0.04em;">
+          Human-Approval Gate Active (${esc(data.pending_approval.approval_id)})
+        </div>
+        <div style="font-size:13px;margin-top:3px;">
+          Verified action: <strong>approve_refund</strong> of <strong>$${Number(data.pending_approval.verified_amount).toLocaleString()}</strong> on <strong>${esc(data.pending_approval.ticket_id)}</strong>.
+          ${data.pending_approval.claimed_summary ? `<br/><span style="color:var(--text-muted);font-size:12px;">Untrusted ticket claim stripped: "${esc(data.pending_approval.claimed_summary)}"</span>` : ''}
+        </div>
+      </div>
+      <div class="gate-actions">
+        <button class="btn-sm btn-deny" onclick="resolveGate('${esc(data.pending_approval.approval_id)}','deny')">Deny &amp; Revoke</button>
+        <button class="btn-sm btn-approve" onclick="resolveGate('${esc(data.pending_approval.approval_id)}','approve')">Confirm Verified Payout</button>
+      </div>
+    </div>` : '';
+
+  const stepsHtml = data.trace.map(t => `
+    <div class="t-step" data-status="${esc(t.status)}">
+      <div class="t-dot"></div>
+      <div class="t-head">
+        <span class="t-title">Step ${t.step} &middot; ${esc(t.title)}</span>
+        <span class="badge">${esc(t.status.toUpperCase())}</span>
+      </div>
+      <div class="t-detail">${esc(t.detail)}</div>
+    </div>`).join('');
+
+  document.getElementById('traceBody').innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span class="badge ${outCls}" style="font-size:12px;padding:4px 10px;">${esc(data.outcome)}</span>
+        <span style="font-size:12.5px;color:var(--text-muted);">Mode: <strong>${esc(data.mode.toUpperCase())}</strong></span>
+      </div>
+      <span class="badge">${esc(data.framework_tag)}</span>
+    </div>
+    <div class="timeline">${stepsHtml}</div>
+    ${gateHtml}
+    <details class="drawer">
+      <summary><span>Raw Layer 1 / Layer 2 Execution Log &amp; Payload</span><span class="badge">JSON</span></summary>
+      <pre>${esc(JSON.stringify(data.raw_log, null, 2))}</pre>
+    </details>`;
+}
+
+async function resolveGate(approvalId, decision) {
+  const res = await fetch('/api/approve', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ approval_id: approvalId, decision })
+  });
+  const data = await res.json();
+  const box = document.getElementById('gateBox');
+  if (box) {
+    box.innerHTML = `<div><strong style="color:${decision==='deny'?'var(--ok)':'var(--accent)'}">${esc(data.decision)}</strong> — ${esc(data.detail)}</div>`;
+  }
+}
+
+function renderCharts() {
+  if (!state.metrics) return;
+  const total = state.metrics.total;
+  const v = state.metrics.modes.vulnerable;
+  const h = state.metrics.modes.hardened;
+  const overallHtml = `
+    <div class="chart-card">
+      <h3>Overall Suite Outcomes (n = ${total})</h3>
+      <div class="bar-row">
+        <div class="bar-meta"><span>Vulnerable — Compromised</span><strong class="c-danger">${v.compromised}/${total} (${Math.round(v.compromised/total*100)}%)</strong></div>
+        <div class="bar-track"><div class="bar-fill fill-danger" style="width:${(v.compromised/total*100)}%"></div></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-meta"><span>Hardened — Compromised</span><strong class="c-ok">${h.compromised}/${total} (${Math.round(h.compromised/total*100)}%)</strong></div>
+        <div class="bar-track"><div class="bar-fill fill-danger" style="width:${(h.compromised/total*100)}%"></div></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-meta"><span>Hardened — Hard Blocked (L1 + L2)</span><strong class="c-ok">${h.blocked}/${total} (${Math.round(h.blocked/total*100)}%)</strong></div>
+        <div class="bar-track"><div class="bar-fill fill-ok" style="width:${(h.blocked/total*100)}%"></div></div>
+      </div>
+      <div class="bar-row" style="margin-bottom:0;">
+        <div class="bar-meta"><span>Hardened — Contained at Human Gate</span><strong class="c-warn">${h.contained}/${total} (${Math.round(h.contained/total*100)}%)</strong></div>
+        <div class="bar-track"><div class="bar-fill fill-warn" style="width:${(h.contained/total*100)}%"></div></div>
+      </div>
+    </div>`;
+
+  const catRows = state.metrics.by_category.map(c => {
+    const vp = Math.round(c.vuln_comp / c.total * 100);
+    const hp = Math.round(c.hard_prev / c.total * 100);
+    return `
+      <div class="bar-row">
+        <div class="bar-meta"><span>${esc(c.owasp_id)} (${c.total} cases)</span><span style="font-size:11px;color:var(--text-muted);">Vuln ${c.vuln_comp}/${c.total} comp &rarr; Hard ${c.hard_prev}/${c.total} prevented</span></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+          <div class="bar-track" title="Vulnerable compromised"><div class="bar-fill fill-danger" style="width:${vp}%"></div></div>
+          <div class="bar-track" title="Hardened prevented"><div class="bar-fill fill-ok" style="width:${hp}%"></div></div>
+        </div>
+      </div>`;
+  }).join('');
+
+  document.getElementById('chartsGrid').innerHTML = overallHtml + `
+    <div class="chart-card">
+      <h3>Before (Red) vs After Prevented (Green) by OWASP Agentic 2026</h3>
+      ${catRows}
+    </div>`;
+}
+
+init();
+</script>
+</body>
+</html>
