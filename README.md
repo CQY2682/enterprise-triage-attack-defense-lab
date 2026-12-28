@@ -1,23 +1,31 @@
 # Enterprise Triage Attack-to-Defense Lab
 
+> **Play Live in Your Browser (Zero Install):** [https://cqy2682.github.io/enterprise-triage-attack-defense-lab/](https://cqy2682.github.io/enterprise-triage-attack-defense-lab/)
+
 ## What Is This Project? (Short Summary)
 Imagine a company uses an **AI assistant** to read customer support tickets, send emails, and process refunds. What happens if a hacker sneaks into the login page, or hides secret instructions inside a fake customer message to trick the AI into giving away passwords or sending themselves $24,000?
 
-This project is a **safe, offline practice lab** that lets you **play both sides** with a single switch:
-- **Vulnerable Mode (Before):** The login door trusts everyone too easily, and the AI obeys hidden tricks inside support tickets. All **30 fake attacks succeed**.
-- **Hardened Mode (After):** Small, smart safety checks at the login door and around the AI's tools stop every attack cold—or pause risky money payouts until a real human clicks **Approve** or **Deny**. **0 out of 30 attacks succeed.**
+This project is a **safe, interactive attack-to-defense lab** that lets you **play both sides** with a single switch:
+- **Vulnerable Mode (Before):** The login door trusts everyone too easily, and the AI obeys hidden tricks inside support tickets. All **30 synthetic attacks succeed**.
+- **Hardened Mode (After):** Layer 1 front-door controls and Layer 2 OWASP Agentic Top 10:2026 guardrails stop every attack cold—or pause risky money payouts until a human reviewer clicks **Deny & revoke** or **Confirm verified payout**. **0 out of 30 attacks succeed.**
 
-Everything runs **100% locally on your computer** using fake practice data—no paid AI keys, no real passwords, and no internet needed once installed.
+Everything runs **100% client-side in your browser** (via GitHub Pages or by double-clicking `index.html` offline) **or locally via Python/FastAPI** using synthetic practice data—no paid AI keys, no real credentials, and zero server cost.
 
 ---
 
-## One-Click Launch (Windows)
-You don't need to type any terminal commands:
+## Option 1: Play Directly in the Browser (Recommended)
+- **Live GitHub Pages App:** Open **[https://cqy2682.github.io/enterprise-triage-attack-defense-lab/](https://cqy2682.github.io/enterprise-triage-attack-defense-lab/)** — includes the 3-zone workbench, playable 2-layer SVG architecture map, animated hop-by-hop execution traces, interactive Human Approval Gate (`ATK-21`, `ATK-28`, `ATK-30`), 30-case before/after OWASP Agentic metrics, Light/Dark theme toggle, and 1-click Markdown report export.
+- **Offline File Launch:** Download or clone the repo and double-click **`index.html`** directly—no Python, Node, or local server required.
+
+---
+
+## Option 2: Local Python / FastAPI Launcher (Windows)
+If you want to run the Python FastAPI backend locally without typing terminal commands:
 
 1. Double-click **`Launch Lab.bat`** in this folder.
    - Checks if the two small Python packages (`fastapi` and `uvicorn`) are installed—and installs them automatically if needed.
    - Automatically picks an open local port (starting at `8000`) so it never crashes if another app is using it.
-   - Opens the interactive dark-mode security console in a clean app window (Edge or Chrome).
+   - Opens the local FastAPI security console in a clean app window (Edge or Chrome).
    - Close the launcher window (or press `Ctrl+C`) to stop the lab cleanly.
 2. *(Optional)* Right-click **`Create Desktop Shortcut.ps1`** → **Run with PowerShell** to put an **Enterprise Triage Lab** icon right on your Windows Desktop.
 
@@ -105,12 +113,13 @@ By default, the AI runs offline with predictable rules so results are always rep
 ---
 
 ## Project Files
-- `Launch Lab.bat` & `launch.py` — One-click Windows launcher
+- `index.html`, `styles.css`, `js/app.js`, & `data/labData.js` — Client-side interactive browser workbench (GitHub Pages + offline `file://` ready)
+- `Launch Lab.bat` & `launch.py` — One-click Windows launcher for the local FastAPI server
 - `Create Desktop Shortcut.ps1` — Optional Desktop icon creator
 - `app/portal_controls.py` — Layer 1 front-door login, device, and permission checks
 - `app/mock_tools.py` — The 4 fake company tools and their safety locks
 - `app/triage_agent.py` — Layer 2 AI assistant and 4-step trace builder
-- `app/main.py` & `app/static/index.html` — Small FastAPI server and dark-mode web console
-- `attacks/suite.json` & `data/synthetic_tickets/` — The 30 fake attacks and practice tickets
+- `app/main.py` & `app/static/index.html` — Local FastAPI server and web console
+- `attacks/suite.json` & `data/synthetic_tickets/` — The 30 synthetic attacks and practice tickets
 - `run_eval.py` & `results/` — Offline before/after test runner, HTML dashboard, and sample report
 - [SPEC.md](SPEC.md) — Architecture and threat-model plan
